@@ -278,8 +278,12 @@ install_order <- function(data) {
   })
   order <- rep(NA_integer_, nrow(data))
   while (anyNA(order)) {
-    done <- data$package[!is.na(order)]
-    ready <- which(is.na(order) & vlapply(deps, function(d) all(d %in% done)))
+    # A dependency is ready once all of its builds are ordered, so the
+    # order is valid for any subset of the builds, e.g. for one platform
+    pending <- data$package[is.na(order)]
+    ready <- which(
+      is.na(order) & vlapply(deps, function(d) !any(d %in% pending))
+    )
     # A dependency loop, this can only happen in pkg_download(), if
     # different builds of a package have different dependencies
     if (length(ready) == 0) {

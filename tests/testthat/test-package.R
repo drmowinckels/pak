@@ -63,3 +63,33 @@ test_that("install_order() handles empty data and dependency loops", {
   data$deps <- list(deps("b"), deps("a"), deps("a"))
   expect_setequal(install_order(data), 1:3)
 })
+
+test_that("install_order() is valid for every build of a package", {
+  deps <- function(package) {
+    data.frame(
+      package = package,
+      type = rep("Imports", length(package)),
+      stringsAsFactors = FALSE
+    )
+  }
+  data <- data.frame(
+    package = c("b", "a", "x", "b", "a", "x"),
+    platform = rep(c("source", "binary"), each = 3),
+    stringsAsFactors = FALSE
+  )
+  data$deps <- list(
+    deps("a"),
+    deps("x"),
+    deps(character()),
+    deps("a"),
+    deps(character()),
+    deps(character())
+  )
+
+  ord <- install_order(data)
+  expect_setequal(ord, 1:6)
+  src <- data$platform == "source"
+  expect_true(ord[src][2] < ord[src][1])
+  expect_true(ord[src][3] < ord[src][2])
+  expect_true(ord[!src][2] < ord[!src][1])
+})
