@@ -37,18 +37,15 @@ test_that("install_order() puts hard dependencies first", {
   )
   data$deps <- list(
     deps(
-      c("mid", "R", "notthere", "leaf"),
-      c("Imports", "Depends", "Imports", "Suggests")
+      c("leaf", "mid", "R", "notthere"),
+      c("Imports", "Depends", "Depends", "Imports")
     ),
-    deps(c("self", "top"), c("Suggests", "suggests")),
+    deps(c("self", "leaf"), c("Imports", "imports")),
     deps(c("leaf", "utils"), c("LinkingTo", "imports")),
-    deps(character(), character())
+    deps("top", "Suggests")
   )
 
-  ord <- install_order(data)
-  expect_setequal(ord, 1:4)
-  expect_true(ord[data$package == "leaf"] < ord[data$package == "mid"])
-  expect_true(ord[data$package == "mid"] < ord[data$package == "top"])
+  expect_identical(install_order(data), c(4L, 2L, 3L, 1L))
 })
 
 test_that("install_order() handles empty data and dependency loops", {
@@ -61,7 +58,7 @@ test_that("install_order() handles empty data and dependency loops", {
 
   data <- data.frame(package = c("a", "b", "c"), stringsAsFactors = FALSE)
   data$deps <- list(deps("b"), deps("a"), deps("a"))
-  expect_setequal(install_order(data), 1:3)
+  expect_identical(install_order(data), 1:3)
 })
 
 test_that("install_order() is valid for every build of a package", {
@@ -92,4 +89,30 @@ test_that("install_order() is valid for every build of a package", {
   expect_true(ord[src][2] < ord[src][1])
   expect_true(ord[src][3] < ord[src][2])
   expect_true(ord[!src][2] < ord[!src][1])
+})
+
+test_that("pkg_deps() and pkg_download() return install_order", {
+  skip_on_cran()
+  local_source_repo()
+
+  dp <- suppressMessages(pkg_deps("paktesta"))
+  expect_lt(
+    dp$install_order[dp$package == "paktestb"],
+    dp$install_order[dp$package == "paktesta"]
+  )
+
+  tr <- NULL
+  capture.output(tr <- suppressMessages(pkg_deps_tree("paktesta")))
+  expect_setequal(tr$install_order, 1:2)
+
+  dl <- suppressMessages(pkg_download(
+    "paktesta",
+    dest_dir = test_temp_dir(),
+    dependencies = NA,
+    platforms = "source"
+  ))
+  expect_lt(
+    dl$install_order[dl$package == "paktestb"],
+    dl$install_order[dl$package == "paktesta"]
+  )
 })
