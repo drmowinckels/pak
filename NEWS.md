@@ -1,5 +1,9 @@
 # pak (development version)
 
+* `pkg_deps()`, `pkg_deps_tree()` and `pkg_download()` now return an
+  `install_order` column, that defines a possible sequential installation
+  order of the packages (#511).
+
 # pak 0.11.2
 
 * `pkg_remove()` now accepts a character vector of packages, as documented

@@ -38,10 +38,22 @@ information about package dependencies.
 A data frame with the dependency data, it includes \code{pkg}
 as well. It has the following columns.
 \eval{include_docs("pkgdepends", "docs/resolution-result.rds")}
+
+It also has an \code{install_order} column, see below.
 }
 \description{
 Look up the dependencies of a package
 }
+\section{Installation order}{
+
+The \code{install_order} column is an integer that defines one possible
+sequential installation order: every package comes after all of its
+hard dependencies (\code{Depends}, \code{Imports} and \code{LinkingTo}) that are in
+the data frame. Use \code{data[order(data$install_order), ]} to sort the
+packages into this order. There are usually many valid orders, and pak
+itself does not use this one, because it installs packages in parallel.
+}
+
 \section{Examples}{
 
 

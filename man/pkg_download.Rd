@@ -51,6 +51,10 @@ the current R version.}
 Data frame with information about the downloaded
 packages, invisibly. Columns:
 \eval{include_docs("pkgdepends", "docs/download-result.rds")}
+
+It also has an \code{install_order} column, see 'Installation order' in
+\code{\link[=pkg_deps]{pkg_deps()}}. If several builds of a package are downloaded, e.g. for
+multiple platforms, then the order is valid within each platform.
 }
 \description{
 TODO: explain result

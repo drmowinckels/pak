@@ -26,3 +26,40 @@ test_that("pkg_remove() removes a character vector of packages", {
   pkg_remove(c("pakremovea", "pakremoveb"), lib = lib)
   expect_equal(dir(lib), "pakremovec")
 })
+
+test_that("install_order() puts hard dependencies first", {
+  deps <- function(package, type) {
+    data.frame(package = package, type = type, stringsAsFactors = FALSE)
+  }
+  data <- data.frame(
+    package = c("top", "self", "mid", "leaf"),
+    stringsAsFactors = FALSE
+  )
+  data$deps <- list(
+    deps(
+      c("mid", "R", "notthere", "leaf"),
+      c("Imports", "Depends", "Imports", "Suggests")
+    ),
+    deps(c("self", "top"), c("Suggests", "suggests")),
+    deps(c("leaf", "utils"), c("LinkingTo", "imports")),
+    deps(character(), character())
+  )
+
+  ord <- install_order(data)
+  expect_setequal(ord, 1:4)
+  expect_true(ord[data$package == "leaf"] < ord[data$package == "mid"])
+  expect_true(ord[data$package == "mid"] < ord[data$package == "top"])
+})
+
+test_that("install_order() handles empty data and dependency loops", {
+  deps <- function(package) {
+    data.frame(package = package, type = "Imports", stringsAsFactors = FALSE)
+  }
+  data <- data.frame(package = character(), stringsAsFactors = FALSE)
+  data$deps <- list()
+  expect_identical(install_order(data), integer())
+
+  data <- data.frame(package = c("a", "b", "c"), stringsAsFactors = FALSE)
+  data$deps <- list(deps("b"), deps("a"), deps("a"))
+  expect_setequal(install_order(data), 1:3)
+})

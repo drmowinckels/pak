@@ -227,6 +227,16 @@ pkg_remove_internal <- function(pkg, lib = NULL) {
 #'   as well. It has the following columns.
 #'   \eval{include_docs("pkgdepends", "docs/resolution-result.rds")}
 #'
+#'   It also has an `install_order` column, see below.
+#'
+#' @section Installation order:
+#' The `install_order` column is an integer that defines one possible
+#' sequential installation order: every package comes after all of its
+#' hard dependencies (`Depends`, `Imports` and `LinkingTo`) that are in
+#' the data frame. Use `data[order(data$install_order), ]` to sort the
+#' packages into this order. There are usually many valid orders, and pak
+#' itself does not use this one, because it installs packages in parallel.
+#'
 #' @family package functions
 #' @export
 #' @section Examples:
@@ -255,7 +265,29 @@ pkg_deps_internal <- function(pkg, upgrade, dependencies = NA) {
   data <- deps$get_solution()$data
   # This refers to the 'desc' package namespace, and we don't really need it
   data$extra <- NULL
+  data$install_order <- install_order(data)
   data
+}
+
+install_order <- function(data) {
+  hard <- c("depends", "imports", "linkingto")
+  deps <- lapply(seq_len(nrow(data)), function(i) {
+    x <- data$deps[[i]]
+    pkgs <- x$package[tolower(x$type) %in% hard]
+    setdiff(intersect(pkgs, data$package), data$package[[i]])
+  })
+  order <- rep(NA_integer_, nrow(data))
+  while (anyNA(order)) {
+    done <- data$package[!is.na(order)]
+    ready <- which(is.na(order) & vlapply(deps, function(d) all(d %in% done)))
+    # A dependency loop, this can only happen in pkg_download(), if
+    # different builds of a package have different dependencies
+    if (length(ready) == 0) {
+      ready <- which(is.na(order))[1]
+    }
+    order[ready] <- sum(!is.na(order)) + seq_along(ready)
+  }
+  order
 }
 
 pkg_deps_internal2 <- function(pkg, upgrade, dependencies) {
@@ -310,6 +342,7 @@ pkg_deps_tree_internal <- function(pkg, upgrade, dependencies = NA) {
   data <- deps$get_solution()$data
   # This refers to the 'desc' package namespace, and we don't really need it
   data$extra <- NULL
+  data$install_order <- install_order(data)
   list(tree = tree, data = data)
 }
 
@@ -337,6 +370,10 @@ pkg_list <- function(lib = NULL) {
 #' @return Data frame with information about the downloaded
 #'   packages, invisibly. Columns:
 #'   \eval{include_docs("pkgdepends", "docs/download-result.rds")}
+#'
+#'   It also has an `install_order` column, see 'Installation order' in
+#'   [pkg_deps()]. If several builds of a package are downloaded, e.g. for
+#'   multiple platforms, then the order is valid within each platform.
 #'
 #' @export
 #' @family package functions
@@ -403,5 +440,7 @@ pkg_download_internal <- function(
   dl$resolve()
   dl$download()
   dl$stop_for_download_error()
-  dl$get_downloads()
+  data <- dl$get_downloads()
+  data$install_order <- install_order(data)
+  data
 }
